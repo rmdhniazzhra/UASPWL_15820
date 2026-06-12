@@ -26,6 +26,7 @@ $routes->group('keranjang', ['filter' => 'auth'], function ($routes) {
     $routes->post('edit', 'TransaksiController::cart_edit');
     $routes->get('delete/(:any)', 'TransaksiController::cart_delete/$1');
     $routes->get('clear', 'TransaksiController::cart_clear');
+    $routes->get('checkout', 'TransaksiController::checkout');
 });
 
 $routes->get('keranjang', 'TransaksiController::index', ['filter' => 'auth']);
@@ -33,3 +34,11 @@ $routes->get('keranjang', 'TransaksiController::index', ['filter' => 'auth']);
 $routes->get('faq', 'Home::faq', ['filter' => 'auth']);
 $routes->get('profile', 'Home::profile', ['filter' => 'auth']);
 $routes->get('contact', 'Home::contact', ['filter' => 'auth']);
+
+$routes->get('checkout', 'TransaksiController::checkout', ['filter' => 'auth']);
+$routes->post('checkout/proses', 'Checkout::proses', ['filter' => 'auth']);
+$routes->post('buy', 'TransaksiController::buy', ['filter' => 'auth']);
+$routes->get('api/destinations', 'Checkout::destinations', ['filter' => 'auth']);
+$routes->post('api/calculate-cost', 'Checkout::calculateCost', ['filter' => 'auth']);
+$routes->get('ajax/destinations', 'TransaksiController::destinations', ['filter' => 'auth']);
+$routes->get('ajax/costs', 'TransaksiController::costs', ['filter' => 'auth']);
