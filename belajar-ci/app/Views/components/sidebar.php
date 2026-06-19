@@ -25,6 +25,13 @@
         <?php endif; ?>
 
         <li class="nav-item">
+            <a class="nav-link <?php echo (uri_string() == 'history') ? "" : "collapsed" ?>" href="history">
+                <i class="bi bi-person"></i>
+                <span>History</span>
+            </a>
+        </li><!-- End History Nav -->
+
+        <li class="nav-item">
             <a class="nav-link collapsed" href="<?= base_url('profile') ?>">
                 <i class="bi bi-person"></i>
                 <span>Profile</span>

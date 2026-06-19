@@ -100,9 +100,38 @@ class Checkout extends BaseController
     public function proses()
     {
         $cart = \Config\Services::cart();
+        
+        // 1. Pastikan keranjang tidak kosong sebelum memproses
+        if (empty($cart->contents())) {
+            return redirect()->to(base_url('/'))->with('error', 'Keranjang belanja Anda kosong.');
+        }
+
+        // 2. Ambil data inputan dari form checkout
+        $namaUser = $this->request->getPost('nama') ?? 'spuspita'; 
+        $alamat = $this->request->getPost('alamat');
+        $totalBayar = $cart->total();
+
+        // 3. Siapkan data untuk dimasukkan ke tabel database
+        $db = \Config\Database::connect();
+        
+        // Sesuaikan 'pembelian' dengan nama tabel transaksi di phpMyAdmin kamu (misal: transaksi atau orders)
+        $builder = $db->table('pembelian'); 
+
+        $dataTransaksi = [
+            'username'        => $namaUser, // Sesuaikan field nama user di tabel kamu
+            'waktu_pembelian' => date('Y-m-d H:i:s'),
+            'total_bayar'     => $totalBayar,
+            'alamat'          => $alamat,
+            'status'          => 'Belum Selesai'
+        ];
+
+        // 4. Jalankan perintah simpan ke database
+        $builder->insert($dataTransaksi);
+
+        // 5. Kosongkan keranjang belanja setelah sukses tersimpan
         $cart->destroy();
 
         session()->setFlashData('success', 'Pesanan berhasil dibuat!');
-        return redirect()->to(base_url('/'));
+        return redirect()->to(base_url('history')); // Langsung redirect ke halaman history
     }
 }
