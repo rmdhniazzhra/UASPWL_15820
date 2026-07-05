@@ -10,10 +10,27 @@ class Checkout extends BaseController
 
     public function index()
     {
+        helper('TransaksiHelper');
+        if (!function_exists('hitung_biaya_admin')) {
+            include_once APPPATH . 'Helpers/TransaksiHelper.php';
+        }
+
         $cart = \Config\Services::cart();
+        $total_harga = $cart->total();
+        
+        $kupon_code = '';
+        $diskon_kupon = hitung_diskon_kupon($total_harga, $kupon_code);
+        $biaya_admin = hitung_biaya_admin($total_harga);
+        $cashback = hitung_cashback($total_harga);
 
         $data['items'] = $cart->contents();
-        $data['total'] = $cart->total();
+        $data['total'] = $total_harga;
+        
+        $data['kupon_code'] = $kupon_code;
+        $data['diskon_kupon'] = $diskon_kupon;
+        $data['biaya_admin'] = $biaya_admin;
+        $data['cashback'] = $cashback;
+        $data['grand_total'] = ($total_harga - $diskon_kupon) + $biaya_admin;
 
         return view('checkout', $data);
     }
@@ -21,7 +38,6 @@ class Checkout extends BaseController
     public function destinations()
     {
         $search = $this->request->getVar('search') ?? $this->request->getVar('q');
-
         $client = \Config\Services::curlrequest();
 
         try {
@@ -67,7 +83,6 @@ class Checkout extends BaseController
     public function calculateCost()
     {
         $destination = $this->request->getPost('destination');
-
         $client = \Config\Services::curlrequest();
 
         try {
@@ -99,39 +114,60 @@ class Checkout extends BaseController
 
     public function proses()
     {
+        helper('TransaksiHelper');
+        if (!function_exists('hitung_biaya_admin')) {
+            include_once APPPATH . 'Helpers/TransaksiHelper.php';
+        }
         $cart = \Config\Services::cart();
         
-        // 1. Pastikan keranjang tidak kosong sebelum memproses
         if (empty($cart->contents())) {
-            return redirect()->to(base_url('/'))->with('error', 'Keranjang belanja Anda kosong.');
+            return redirect()->to(base_url('/'))->with('error', 'Keranjang kosong.');
         }
 
-        // 2. Ambil data inputan dari form checkout
-        $namaUser = $this->request->getPost('nama') ?? 'spuspita'; 
-        $alamat = $this->request->getPost('alamat');
-        $totalBayar = $cart->total();
+        $total_harga = $cart->total();
+        $kupon_code = $this->request->getPost('kupon_code') ?? '';
+        $diskon_kupon = hitung_diskon_kupon($total_harga, $kupon_code);
+        $biaya_admin = hitung_biaya_admin($total_harga);
+        $cashback = hitung_cashback($total_harga);
+        $ongkir = $this->request->getPost('ongkir') ?? 0;
 
-        // 3. Siapkan data untuk dimasukkan ke tabel database
         $db = \Config\Database::connect();
-        
-        // Sesuaikan 'pembelian' dengan nama tabel transaksi di phpMyAdmin kamu (misal: transaksi atau orders)
-        $builder = $db->table('pembelian'); 
+        $db->transStart();
 
         $dataTransaksi = [
-            'username'        => $namaUser, // Sesuaikan field nama user di tabel kamu
-            'waktu_pembelian' => date('Y-m-d H:i:s'),
-            'total_bayar'     => $totalBayar,
-            'alamat'          => $alamat,
-            'status'          => 'Belum Selesai'
+            'username'     => $this->request->getPost('nama') ?? $this->request->getPost('username') ?? session()->get('username'),
+            'total_harga'  => ($total_harga - $diskon_kupon) + $biaya_admin + $ongkir,
+            'alamat'       => $this->request->getPost('alamat'),
+            'ongkir'       => $ongkir,
+            'diskon'       => $diskon_kupon, // Backward compatibility
+            'biaya_admin'  => $biaya_admin,
+            'kupon_code'   => $kupon_code,
+            'diskon_kupon' => $diskon_kupon,
+            'cashback'     => $cashback,
+            'status'       => 0,
+            'created_at'   => date('Y-m-d H:i:s'),
+            'updated_at'   => date('Y-m-d H:i:s')
         ];
 
-        // 4. Jalankan perintah simpan ke database
-        $builder->insert($dataTransaksi);
+        $db->table('transaction')->insert($dataTransaksi);
+        $transactionId = $db->getInsertID();
 
-        // 5. Kosongkan keranjang belanja setelah sukses tersimpan
+        // Save transaction details
+        $detailBuilder = $db->table('transaction_detail');
+        foreach ($cart->contents() as $item) {
+            $detailBuilder->insert([
+                'transaction_id' => $transactionId,
+                'product_id'     => $item['id'],
+                'jumlah'         => $item['qty'],
+                'diskon'         => 0,
+                'subtotal_harga' => $item['qty'] * $item['price']
+            ]);
+        }
+
+        $db->transComplete();
         $cart->destroy();
 
         session()->setFlashData('success', 'Pesanan berhasil dibuat!');
-        return redirect()->to(base_url('history')); // Langsung redirect ke halaman history
+        return redirect()->to(base_url('history'));
     }
 }

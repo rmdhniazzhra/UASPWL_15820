@@ -99,9 +99,25 @@ class TransaksiController extends BaseController
 
     public function checkout()
     {  
+        helper('TransaksiHelper');
+        if (!function_exists('hitung_biaya_admin')) {
+            include_once APPPATH . 'Helpers/TransaksiHelper.php';
+        }
+        $total_harga = $this->cart->total();
+        
+        $kupon_code = '';
+        $diskon_kupon = hitung_diskon_kupon($total_harga, $kupon_code);
+        $biaya_admin = hitung_biaya_admin($total_harga);
+        $cashback = hitung_cashback($total_harga);
+
         $data = [
-            'items' => $this->cart->contents(),
-            'total' => $this->cart->total() 
+            'items'        => $this->cart->contents(),
+            'total'        => $total_harga,
+            'kupon_code'   => $kupon_code,
+            'diskon_kupon' => $diskon_kupon,
+            'biaya_admin'  => $biaya_admin,
+            'cashback'     => $cashback,
+            'grand_total'  => ($total_harga - $diskon_kupon) + $biaya_admin
         ];
 
         return view('v_checkout', $data);
@@ -180,15 +196,30 @@ class TransaksiController extends BaseController
             $subtotal += $item['qty'] * $item['price'];
         }
 
+        helper('TransaksiHelper');
+        if (!function_exists('hitung_biaya_admin')) {
+            include_once APPPATH . 'Helpers/TransaksiHelper.php';
+        }
+
+        $kupon_code = $this->request->getPost('kupon_code') ?? '';
+        $diskon_kupon = hitung_diskon_kupon($subtotal, $kupon_code);
+        $biaya_admin = hitung_biaya_admin($subtotal);
+        $cashback = hitung_cashback($subtotal);
+
         $ongkir = (int) $this->request->getPost('ongkir');
         $username = $this->request->getPost('username') ?? $this->request->getPost('nama') ?? session()->get('username');
 
         $transaction = [
-            'username'    => $username,
-            'alamat'      => $this->request->getPost('alamat'),
-            'ongkir'      => $ongkir,
-            'total_harga' => $subtotal + $ongkir,
-            'status'      => 0, 
+            'username'     => $username,
+            'alamat'       => $this->request->getPost('alamat'),
+            'ongkir'       => $ongkir,
+            'total_harga'  => ($subtotal - $diskon_kupon) + $biaya_admin + $ongkir,
+            'diskon'       => $diskon_kupon, // Backward compatibility
+            'biaya_admin'  => $biaya_admin,
+            'kupon_code'   => $kupon_code,
+            'diskon_kupon' => $diskon_kupon,
+            'cashback'     => $cashback,
+            'status'       => 0, 
         ];
 
         // insert transaction
@@ -218,7 +249,8 @@ class TransaksiController extends BaseController
 
         //hapus session keranjang belanja 
         $this->cart->destroy();
-        return redirect()->to(base_url());
+        session()->setFlashData('success', 'Pesanan berhasil dibuat!');
+        return redirect()->to(base_url('history'));
     }
 
     public function history()

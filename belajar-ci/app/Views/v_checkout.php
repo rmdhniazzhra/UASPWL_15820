@@ -35,8 +35,14 @@
                 </div>
 
                 <div class="form-group mb-3">
-                    <label for="ongkir">Ongkir</label>
-                    <input type="text" name="ongkir" id="ongkir" class="form-control" readonly required>
+                     <label for="ongkir">Ongkir</label>
+                     <input type="text" name="ongkir" id="ongkir" class="form-control" readonly required>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label for="kupon_code">Kode Kupon</label>
+                    <input type="text" name="kupon_code" id="kupon_code" class="form-control" placeholder="Masukkan kode kupon jika ada">
+                    <small class="text-muted">Tersedia: HEMAT (15%), SUPER (20%)</small>
                 </div>
         </div>
     </div>
@@ -63,18 +69,34 @@
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>Subtotal</strong></td>
-                        <td id="subtotal-display"><?= number_to_currency($total, 'IDR') ?></td>
-                    </tr>
-                    <tr id="ongkir-row" style="display: none;">
-                        <td colspan="3" class="text-end"><strong>Ongkir</strong></td>
-                        <td id="ongkir-display">IDR 0</td>
-                    </tr>
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>Total</strong></td>
-                        <td id="total-display"><?= number_to_currency($total, 'IDR') ?></td>
-                    </tr>
+                     <tr>
+                         <td colspan="3" class="text-end"><strong>Subtotal</strong></td>
+                         <td id="subtotal-display"><?= number_to_currency($total, 'IDR') ?></td>
+                     </tr>
+                     <tr>
+                         <td colspan="3" class="text-end" style="color: red;"><strong>Diskon Kupon</strong></td>
+                         <td id="diskon-kupon-display" style="color: red;">-IDR 0<br>(0%)</td>
+                     </tr>
+                     <tr>
+                         <td colspan="3" class="text-end"><strong>Biaya Admin</strong></td>
+                         <td id="biaya-admin-display">IDR 0</td>
+                     </tr>
+                     <tr>
+                         <td colspan="3" class="text-end" style="color: green;"><strong>Cashback</strong></td>
+                         <td id="cashback-display" style="color: green;">IDR 0</td>
+                     </tr>
+                     <tr>
+                         <td colspan="3" class="text-end" style="color: blue;"><strong>Subtotal (+Admin-Kupon)</strong></td>
+                         <td id="subtotal-plus-admin-display" style="color: blue;">IDR 0</td>
+                     </tr>
+                     <tr id="ongkir-row" style="display: none;">
+                         <td colspan="3" class="text-end"><strong>Ongkir</strong></td>
+                         <td id="ongkir-display">IDR 0</td>
+                     </tr>
+                     <tr>
+                         <td colspan="3" class="text-end"><strong>Grand Total</strong><br><small class="text-muted">(incl. Ongkir)</small></td>
+                         <td id="total-display" style="font-weight: bold; font-size: 1.1rem;">IDR 0</td>
+                     </tr>
                 </tbody>
             </table>
             
@@ -93,16 +115,52 @@ $(document).ready(function() {
         return 'IDR ' + value.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
 
-    function hitungTotal() {
-        $('#ongkir').val(ongkir);
-        $('#ongkir-display').text(formatCurrency(ongkir));
-        if (ongkir > 0) {
-            $('#ongkir-row').show();
-        } else {
-            $('#ongkir-row').hide();
+    function calculateValues() {
+        var couponInput = document.getElementById('kupon_code');
+        var couponCode = '';
+        if (couponInput && couponInput.value) {
+            couponCode = couponInput.value.toUpperCase().trim();
         }
-        var total = subtotal + ongkir;
-        $('#total-display').text(formatCurrency(total));
+        var diskonPersen = 0;
+        if (couponCode === 'HEMAT') {
+            diskonPersen = 15;
+        } else if (couponCode === 'SUPER') {
+            diskonPersen = 20;
+        }
+
+        var diskonKupon = Math.round(subtotal * (diskonPersen / 100));
+        
+        var adminRate = 0.005;
+        if (subtotal > 20000000) {
+            adminRate = 0.0075;
+        }
+        var biayaAdmin = Math.round(subtotal * adminRate);
+
+        var cashback = 0;
+        if (subtotal > 10000000) {
+            cashback = Math.round(subtotal * 0.02);
+        }
+
+        var subtotalPlusAdmin = subtotal - diskonKupon + biayaAdmin;
+        var grandTotal = subtotalPlusAdmin + ongkir;
+
+        // Update displays
+        $('#diskon-kupon-display').html('-' + formatCurrency(diskonKupon) + '<br>(' + diskonPersen + '%)');
+        $('#biaya-admin-display').text(formatCurrency(biayaAdmin));
+        $('#cashback-display').text(formatCurrency(cashback));
+        $('#subtotal-plus-admin-display').text(formatCurrency(subtotalPlusAdmin));
+        $('#total-display').text(formatCurrency(grandTotal));
+    }
+
+    // Call on load and register events using vanilla JavaScript to bypass any library limitations
+    calculateValues();
+    var couponInput = document.getElementById('kupon_code');
+    if (couponInput) {
+        couponInput.addEventListener('input', calculateValues);
+        couponInput.addEventListener('change', calculateValues);
+        couponInput.addEventListener('keyup', calculateValues);
+        couponInput.addEventListener('keydown', calculateValues);
+        couponInput.addEventListener('paste', calculateValues);
     }
 
     $('#kelurahan').select2({
@@ -129,9 +187,10 @@ $(document).ready(function() {
 
         $("#layanan").empty();
         ongkir = 0;
-        hitungTotal(); 
-
-        console.log(id_kelurahan);
+        $('#ongkir').val('');
+        $('#ongkir-display').text('IDR 0');
+        $('#ongkir-row').hide();
+        calculateValues(); 
 
         if (!id_kelurahan) {
             $('#layanan').val('').prop('disabled', true);
@@ -158,7 +217,7 @@ $(document).ready(function() {
                     $("#layanan").append(
                         $('<option>', {
                             value: item.cost,
-                            text: `${item.description} (${item.service}) : estimasi ${item.etd}`
+                            text: item.description + ' (' + item.service + ') : estimasi ' + item.etd
                         })
                     );
                 });
@@ -170,8 +229,18 @@ $(document).ready(function() {
     });
 
     $("#layanan").on('change', function() {
-        ongkir = parseInt($(this).val());
-        hitungTotal();
+        var cost = parseInt($(this).val()) || 0;
+        ongkir = cost;
+        if (cost > 0) {
+            $('#ongkir').val(cost);
+            $('#ongkir-display').text(formatCurrency(cost));
+            $('#ongkir-row').show();
+        } else {
+            $('#ongkir').val('');
+            $('#ongkir-display').text('IDR 0');
+            $('#ongkir-row').hide();
+        }
+        calculateValues();
     });
 });
 </script>

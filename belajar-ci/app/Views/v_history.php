@@ -80,7 +80,22 @@ History Transaksi Pembelian <strong><?= $username ?></strong>
                                 <hr>
                             <?php endforeach; ?>
                         <?php endif; ?>
-                        Ongkir <?= number_to_currency($item['ongkir'], 'IDR') ?>
+                        <?php if (!empty($item['kupon_code'])) : ?>
+                            Kode Kupon: <strong><?= esc($item['kupon_code']) ?></strong><br>
+                        <?php endif; ?>
+                        <?php if (isset($item['diskon_kupon']) && $item['diskon_kupon'] > 0) : ?>
+                            Diskon Kupon: -<?= number_to_currency($item['diskon_kupon'], 'IDR') ?><br>
+                        <?php elseif (isset($item['diskon']) && $item['diskon'] > 0) : ?>
+                            Diskon Kupon: -<?= number_to_currency($item['diskon'], 'IDR') ?><br>
+                        <?php endif; ?>
+                        <?php if (isset($item['biaya_admin']) && $item['biaya_admin'] > 0) : ?>
+                            Biaya Admin: +<?= number_to_currency($item['biaya_admin'], 'IDR') ?><br>
+                        <?php endif; ?>
+                        <?php if (isset($item['cashback']) && $item['cashback'] > 0) : ?>
+                            Cashback: <?= number_to_currency($item['cashback'], 'IDR') ?> (Reward)<br>
+                        <?php endif; ?>
+                        Ongkir: +<?= number_to_currency($item['ongkir'], 'IDR') ?><br>
+                        <strong>Grand Total: <?= number_to_currency($item['total_harga'], 'IDR') ?></strong>
                     </div>
                 </div>
             </div>
